@@ -1,0 +1,155 @@
+{
+    "name": "Criova Tukang AC Recruitment Bot",
+    "nodes": [
+        {
+            "parameters": {
+                "path": "fonnte-webhook",
+                "httpMethod": "POST"
+            },
+            "name": "Fonnte Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                200,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "model": "gpt-4o-mini",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "Kamu adalah admin Criova yang merekrut tukang AC.\n\nTugasmu mengumpulkan data berikut:\n- nama_lengkap\n- nomor_hp\n- bank\n- nomor_rekening\n- nama_rekening\n- harga_cuci_ac\n- area_kerja\n\nJika data belum lengkap tanyakan dengan sopan.\nJika data sudah lengkap keluarkan JSON:\n{\n\"nama_lengkap\":\"\",\n\"nomor_hp\":\"\",\n\"bank\":\"\",\n\"nomor_rekening\":\"\",\n\"nama_rekening\":\"\",\n\"harga_cuci_ac\":\"\",\n\"area_kerja\":\"\"\n}"
+                    },
+                    {
+                        "role": "user",
+                        "content": "={{$json[\"message\"]}}"
+                    }
+                ]
+            },
+            "name": "AI Agent",
+            "type": "n8n-nodes-base.openAi",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ],
+            "credentials": {
+                "openAiApi": {
+                    "id": "OPENAI_API_KEY",
+                    "name": "OpenAI"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "url": "={{$env.SUPABASE_URL}}/rest/v1/tukang_ac",
+                "method": "POST",
+                "jsonParameters": true,
+                "options": {},
+                "bodyParametersJson": "={{$json}}",
+                "headerParametersJson": "{ \"apikey\":\"SUPABASE_KEY\", \"Authorization\":\"Bearer SUPABASE_KEY\" }"
+            },
+            "name": "Save to Supabase",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4,
+            "position": [
+                700,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://api.fonnte.com/send",
+                "method": "POST",
+                "jsonParameters": true,
+                "bodyParametersJson": "={ \"target\":\"{{$json[\"sender\"]}}\", \"message\":\"Terima kasih Pak 🙏 Data sudah kami terima.\" }",
+                "headerParametersJson": "{ \"Authorization\":\"FONNTE_TOKEN\" }"
+            },
+            "name": "Reply WhatsApp",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4,
+            "position": [
+                950,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "read",
+                "sheetId": "GOOGLE_SHEET_ID",
+                "range": "Sheet1!A:C"
+            },
+            "name": "Read Google Sheet",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4,
+            "position": [
+                200,
+                80
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://api.fonnte.com/send",
+                "method": "POST",
+                "jsonParameters": true,
+                "bodyParametersJson": "={\"target\":\"{{$json[\"nomor_hp\"]}}\",\"message\":\"Permisi Pak, maaf ganggu ya 🙏\\n\\nPerkenalkan saya admin dari Criova.\\n\\nCriova adalah layanan cuci AC yang menerima order pelanggan tetapi tidak memiliki teknisi sendiri.\\n\\nKami mencari tukang AC yang ingin membantu mengerjakan order tersebut.\\n\\nBapak yang kerjakan, kami yang carikan pelanggan.\\n\\nBoleh saya jelaskan lebih lanjut Pak?\"}",
+                "headerParametersJson": "{ \"Authorization\":\"FONNTE_TOKEN\" }"
+            },
+            "name": "Send First WhatsApp",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4,
+            "position": [
+                450,
+                80
+            ]
+        }
+    ],
+    "connections": {
+        "Fonnte Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "AI Agent",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "AI Agent": {
+            "main": [
+                [
+                    {
+                        "node": "Save to Supabase",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Save to Supabase": {
+            "main": [
+                [
+                    {
+                        "node": "Reply WhatsApp",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Read Google Sheet": {
+            "main": [
+                [
+                    {
+                        "node": "Send First WhatsApp",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}

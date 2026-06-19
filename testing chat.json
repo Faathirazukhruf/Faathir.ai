@@ -1,0 +1,890 @@
+{
+  "name": "testing chat",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "followupData"
+            }
+          ]
+        }
+      },
+      "id": "e0dd74b1-cd73-4288-9bc8-7ea97b44cfa6",
+      "name": "Follow-up Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -4288,
+        2272
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "df021b53-dcf0-4a68-b77c-b120eff1ba18",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2e0d6084-304e-46f1-9d94-be3b553f0b9d",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -4288,
+        1680
+      ],
+      "webhookId": "bc6d4cf5-0dce-4a72-8dbb-43b684dc828b"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "sessionId",
+              "value": "test-user-1",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "redisQueueKey",
+              "value": "chatbot:queue:test-user-1",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "262a6d74-15c8-4546-b806-4e66e46eae8f",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -4064,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "id": "52db20de-9a30-4dd9-a72f-6500de860166",
+      "name": "Audio to Text",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        -3616,
+        1536
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "2Tt1KdZe0CSJndK0",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o"
+        },
+        "text": "Describe what you see in this image in detail",
+        "inputType": "base64",
+        "options": {}
+      },
+      "id": "755ef03e-1088-4ecc-8d67-2c5f0a1da6df",
+      "name": "Image to Text",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        -3616,
+        1824
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "2Tt1KdZe0CSJndK0",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "message",
+              "value": "={{ $json.body?.body?.message || $json.body?.message || $json.text || $json.message || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "sessionId",
+              "value": "={{ $('Workflow Configuration').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "32fd022e-8696-4b5b-bbe6-ab58730b6ed1",
+      "name": "Normalize to Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -3392,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "list": "={{ $('Workflow Configuration').first().json.redisQueueKey }}",
+        "messageData": "={{ $json.message }}"
+      },
+      "id": "8c03595c-93f5-4806-8b90-7e2cf008265c",
+      "name": "Queue Message",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -3168,
+        1680
+      ],
+      "credentials": {
+        "redis": {
+          "id": "Tg3AzfRC75zB12G5",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 4
+      },
+      "id": "9fb0ebf0-8b5e-4960-b21b-ae2330bd4f28",
+      "name": "Wait for Messages",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -2944,
+        1680
+      ],
+      "webhookId": "950ec9c4-47c0-4507-b504-7a9f54684bff"
+    },
+    {
+      "parameters": {
+        "operation": "pop",
+        "list": "={{ $('Workflow Configuration').first().json.redisQueueKey }}",
+        "tail": true,
+        "options": {}
+      },
+      "id": "ddb1c46d-dcb7-4497-a800-42c9618e0588",
+      "name": "Retrieve Messages",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -2720,
+        1680
+      ],
+      "credentials": {
+        "redis": {
+          "id": "Tg3AzfRC75zB12G5",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "={{ $('Workflow Configuration').first().json.redisQueueKey }}"
+      },
+      "id": "265f0d4f-a1c3-4278-ac4f-394bb7ffcfad",
+      "name": "Clear Queue",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -2496,
+        1680
+      ],
+      "credentials": {
+        "redis": {
+          "id": "Tg3AzfRC75zB12G5",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pick = (obj, keys) =>\n  keys.map(k => obj?.[k]).find(v => v !== undefined && v !== null && String(v).trim() !== \"\");\n\nconst items = $input.all();\n\n// ambil text dari beberapa kemungkinan field (termasuk propertyName)\nconst messages = items\n  .map(i => pick(i.json, [\"message\", \"value\", \"propertyName\", \"text\", \"content\", \"data\"]))\n  .filter(Boolean)\n  .map(v => String(v).trim());\n\nconst combinedMessage = messages.join(\"\\n\\n\");\n\n// ambil sessionId kalau ada, fallback\nconst sessionId =\n  pick(items[0]?.json, [\"sessionId\", \"session_id\", \"conversationId\", \"chatId\"]) || \"test-user-1\";\n\nreturn [{ json: { message: combinedMessage, sessionId } }];\n"
+      },
+      "id": "b998119b-8b93-444a-ab5f-2b75b2a6fb74",
+      "name": "Format Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2272,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "You are a helpful assistant that helps users book appointments and manage follow-ups.\n\nYou have access to three tools:\n1. Get Availability - Check available time slots\n2. Book Appointment - Book an appointment at a specific date and time\n3. Book Follow-up - Schedule a follow-up reminder\n\nBe friendly, concise, and helpful. When booking appointments or follow-ups, confirm the details with the user."
+        }
+      },
+      "id": "719784ee-36c6-49ec-bc06-38cdb02a0eb3",
+      "name": "AI Assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -1872,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "34af1df7-e96d-4c9d-8de2-3cd4376503a6",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -2048,
+        1904
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "2Tt1KdZe0CSJndK0",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableName": "chat_history"
+      },
+      "id": "fe35515d-523b-470a-b78d-b4d8aeffb4a5",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        -1920,
+        1904
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "gTznBBmBiaclrVBR",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Get available appointment time slots",
+        "jsCode": "const slots = [\n  { date: '2024-02-15', time: '10:00 AM' },\n  { date: '2024-02-15', time: '2:00 PM' },\n  { date: '2024-02-16', time: '11:00 AM' },\n  { date: '2024-02-16', time: '3:00 PM' }\n];\nreturn JSON.stringify(slots);"
+      },
+      "id": "61fe1580-de43-4c23-9fda-61715ab82c67",
+      "name": "Get Availability Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        -1792,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Book an appointment at a specific date and time",
+        "jsCode": "const date = $fromAI('date', 'Appointment date in YYYY-MM-DD format', 'string');\nconst time = $fromAI('time', 'Appointment time', 'string');\n\nconst { Client } = require('pg');\nconst client = new Client({\n  host: $credentials.postgres.host,\n  port: $credentials.postgres.port,\n  database: $credentials.postgres.database,\n  user: $credentials.postgres.user,\n  password: $credentials.postgres.password\n});\n\nawait client.connect();\nawait client.query(\n  'INSERT INTO appointments (session_id, date, time, created_at) VALUES ($1, $2, $3, NOW())',\n  ['test-user-1', date, time]\n);\nawait client.end();\n\nreturn `Appointment booked for ${date} at ${time}`;",
+        "specifyInputSchema": true,
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"date\": {\n      \"type\": \"string\",\n      \"description\": \"Appointment date (YYYY-MM-DD)\"\n    },\n    \"time\": {\n      \"type\": \"string\",\n      \"description\": \"Appointment time (e.g., 10:00 AM)\"\n    }\n  },\n  \"required\": [\"date\", \"time\"]\n}"
+      },
+      "id": "92e5c78e-b0b6-4dff-a611-9eaf2539fed5",
+      "name": "Book Appointment Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        -1664,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Schedule a follow-up reminder",
+        "jsCode": "const date = $fromAI('date', 'Follow-up date in YYYY-MM-DD format', 'string');\nconst time = $fromAI('time', 'Follow-up time', 'string');\nconst context = $fromAI('context', 'Context for the follow-up', 'string');\n\nconst { Client } = require('pg');\nconst client = new Client({\n  host: $credentials.postgres.host,\n  port: $credentials.postgres.port,\n  database: $credentials.postgres.database,\n  user: $credentials.postgres.user,\n  password: $credentials.postgres.password\n});\n\nawait client.connect();\nawait client.query(\n  'INSERT INTO followups (session_id, date, time, context, sent, created_at) VALUES ($1, $2, $3, $4, false, NOW())',\n  ['test-user-1', date, time, context]\n);\nawait client.end();\n\nreturn `Follow-up scheduled for ${date} at ${time}`;",
+        "specifyInputSchema": true,
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"date\": {\n      \"type\": \"string\",\n      \"description\": \"Follow-up date (YYYY-MM-DD)\"\n    },\n    \"time\": {\n      \"type\": \"string\",\n      \"description\": \"Follow-up time (e.g., 10:00 AM)\"\n    },\n    \"context\": {\n      \"type\": \"string\",\n      \"description\": \"Context or reason for follow-up\"\n    }\n  }\n}"
+      },
+      "id": "1b402088-fe38-469e-8481-ba11585d4fa3",
+      "name": "Book Follow-up Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        -1536,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json.output || $json.text || '';\nconst lines = response.split('\\n').filter(line => line.trim());\nconst messages = lines.length > 0 ? lines.map(line => ({ message: line.trim() })) : [{ message: response }];\nreturn messages;"
+      },
+      "id": "4c8e765b-560e-4424-8610-5bde4762d99d",
+      "name": "Split Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1328,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"messages\": $input.all().map(item => item.json.message) } }}",
+        "options": {}
+      },
+      "id": "2422fd9f-2365-4e97-b03f-f30d52ae3fbf",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1104,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "becbc932-3aac-496a-b4b1-58fbe8ed3153",
+      "name": "Cron Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -4288,
+        2048
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM followups WHERE sent = false AND CONCAT(date, ' ', time)::timestamp <= NOW()",
+        "options": {}
+      },
+      "id": "27f53f0a-4a82-449a-968b-85b99fed80c5",
+      "name": "Check Pending Follow-ups",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -4064,
+        2048
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "gTznBBmBiaclrVBR",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": "={{ $('Follow-up Trigger').first().json.workflowId }}",
+        "options": {}
+      },
+      "id": "c39f80b6-effd-405d-913e-0cedfa8f30aa",
+      "name": "Trigger Follow-up Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -3840,
+        2048
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE followups SET sent = true WHERE id = {{ $json.id }}",
+        "options": {}
+      },
+      "id": "8a069e06-1160-49de-be46-50fe5dba7ac5",
+      "name": "Mark as Sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -3616,
+        2048
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "gTznBBmBiaclrVBR",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const followup = $json;\nreturn [{\n  json: {\n    message: `Follow-up reminder: ${followup.context}`,\n    sessionId: followup.session_id,\n    followupId: followup.id\n  }\n}];"
+      },
+      "id": "6e4473c8-b39a-40e4-bc45-ee329b447d01",
+      "name": "Prepare Follow-up Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4064,
+        2272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://aidipateam.app.n8n.cloud/webhook/df021b53-dcf0-4a68-b77c-b120eff1ba18",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"message\": $json.message, \"sessionId\": $json.sessionId } }}",
+        "options": {}
+      },
+      "id": "65d63299-beb4-403d-b3ea-e316f4add4d3",
+      "name": "Send Follow-up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -3840,
+        2272
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.inputType }}",
+                    "rightValue": "audio",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Audio"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.inputType }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Text"
+        }
+      },
+      "id": "d597087e-73a3-45c6-94c8-fb570f8820d2",
+      "name": "Check Input Type1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -3840,
+        1664
+      ]
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "aidipateam.app.n8n.cloud",
+            "user-agent": "PostmanRuntime/7.51.0",
+            "content-length": "64",
+            "accept": "*/*",
+            "accept-encoding": "gzip, br",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "2401:e320:551:b810:852c:6e6c:a9cc:2a0",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "ID",
+            "cf-ray": "9bf36ec727694022-SIN",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "postman-token": "ea913178-6d70-4624-bed4-a7a2904a5e66",
+            "x-forwarded-for": "2401:e320:551:b810:852c:6e6c:a9cc:2a0, 162.158.189.233",
+            "x-forwarded-host": "aidipateam.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-gwc-37-d47f5fc8c-vx8x2",
+            "x-is-trusted": "yes",
+            "x-real-ip": "2401:e320:551:b810:852c:6e6c:a9cc:2a0"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "body": {
+              "message": "Halo, cek availability dong"
+            }
+          },
+          "webhookUrl": "https://aidipateam.app.n8n.cloud/webhook/df021b53-dcf0-4a68-b77c-b120eff1ba18",
+          "executionMode": "production"
+        }
+      }
+    ],
+    "Cron Trigger": [
+      {
+        "json": {
+          "timestamp": "2026-01-17T12:35:52.002+07:00",
+          "Readable date": "January 17th 2026, 12:35:52 pm",
+          "Readable time": "12:35:52 pm",
+          "Day of week": "Saturday",
+          "Year": "2026",
+          "Month": "January",
+          "Day of month": "17",
+          "Hour": "12",
+          "Minute": "35",
+          "Second": "52",
+          "Timezone": "Asia/Jakarta (UTC+07:00)"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Check Input Type1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audio to Text": {
+      "main": [
+        [
+          {
+            "node": "Normalize to Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image to Text": {
+      "main": [
+        [
+          {
+            "node": "Normalize to Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize to Text": {
+      "main": [
+        [
+          {
+            "node": "Queue Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Message": {
+      "main": [
+        [
+          {
+            "node": "Wait for Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Messages": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Messages": {
+      "main": [
+        [
+          {
+            "node": "Clear Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Queue": {
+      "main": [
+        [
+          {
+            "node": "Format Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Messages": {
+      "main": [
+        [
+          {
+            "node": "AI Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Availability Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Appointment Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Follow-up Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Assistant": {
+      "main": [
+        [
+          {
+            "node": "Split Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Pending Follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Pending Follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Trigger Follow-up Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Follow-up Workflow": {
+      "main": [
+        [
+          {
+            "node": "Mark as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Follow-up Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Follow-up Message": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Input Type1": {
+      "main": [
+        [
+          {
+            "node": "Audio to Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Image to Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize to Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "ef730d0f-f5f0-4b26-b5ec-8ce40c06eb49",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "89a51784cc5e868152398e202efce3bff25f88b3017e2f661477af4e62b168e7"
+  },
+  "id": "3IN2eAO1ylLKArUk",
+  "tags": []
+}
